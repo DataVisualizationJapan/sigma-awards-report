@@ -47,6 +47,8 @@ h3{font-size:14.5px;margin:18px 0 6px}
 .note{margin:10px 0 0;color:var(--ink-3);font-size:12.5px;max-width:52em}
 ol.find{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:8px;max-width:46em}
 ol.find b{font-variant-numeric:tabular-nums}
+.phr{word-break:keep-all;overflow-wrap:anywhere}
+.phr .nw{white-space:nowrap}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
 .chart{position:relative;overflow-x:auto}
 svg{display:block}
@@ -194,8 +196,8 @@ button.seg[aria-pressed="true"]{background:var(--ink);color:var(--surface);borde
 
 <section aria-labelledby="h-find">
   <h2 id="h-find">要点</h2>
-  <ol class="find" id="find"></ol>
-  <p class="note">ここでいう「選出」は、ショートリスト・受賞・特別表彰のいずれかに入ったことを指します。「◯倍」は、年ごとの選出率の違いをならしたうえでの平均との比です。算出方法は末尾にあります。</p>
+  <ol class="find phr" id="find"></ol>
+  <p class="note phr">ここでいう「選出」は、ショートリスト・受賞・特別表彰のいずれかに入ったことを指します。「◯倍」は、年ごとの選出率の違いをならしたうえでの平均との比です。算出方法は末尾にあります。</p>
 </section>
 
 <section aria-labelledby="h-year">
@@ -321,6 +323,25 @@ $('find').innerHTML = [
  '<b>組織の規模による差は小さく、受賞数は小規模のほうが多いくらいです。</b>選出の比は大規模'+Z.Big.ratio+'倍、小規模'+Z.Small.ratio+'倍で、どちらも幅が1.0をまたぎます。受賞は小規模'+Z.Small.win+'件、大規模'+Z.Big.win+'件でした。',
  '<b>日本からは'+jpE.length+'件が応募し、'+jpRec.length+'件がショートリストに入りました。受賞はまだありません。</b>選出'+jpRec.length+'件のうち'+jpRec.filter(function(e){return e.kind==='portfolio';}).length+'件がポートフォリオで、日本からのポートフォリオ応募'+jpPf.length+'件は'+(jpPf.every(function(e){return e.result!=='entry';})?'すべて':'一部が')+'選出されています。'
 ].map(function(s){return '<li>'+s+'</li>';}).join('');
+/* Japanese line breaks: a phrase ends after kana or punctuation where the next one begins; keep each phrase on one line and break only between phrases */
+function phrase(root){
+  var A=/[\u3041-\u309F、。，．）」』】〕！？]/, B=/[\u4E00-\u9FFF\u3005\u30A0-\u30FF\uFF10-\uFF5AA-Za-z0-9（「『【〔◯]/;
+  var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT), ns=[], t, prev='';
+  while((t=w.nextNode())) ns.push(t);
+  ns.forEach(function(t){
+    var s=t.nodeValue, parts=[], st=0;
+    for(var i=0;i<s.length;i++){ if(A.test(prev)&&B.test(s[i])){ parts.push(s.slice(st,i)); st=i; } prev=s[i]; }
+    parts.push(s.slice(st));
+    var f=document.createDocumentFragment();
+    parts.forEach(function(p,j){
+      if(j) f.appendChild(document.createElement('wbr'));
+      if(!p) return;
+      if(p.length>16||/\s/.test(p)){ f.appendChild(document.createTextNode(p)); return; }
+      var e=document.createElement('span'); e.className='nw'; e.textContent=p; f.appendChild(e);
+    });
+    t.parentNode.replaceChild(f,t);
+  });
+}
 
 /* simple bar chart with a label on every bar (7–8 bars) */
 function bars(el, rows, opt){
@@ -425,6 +446,8 @@ renderWin();
   $('djaLead').textContent='確認できる記録は'+D.count+'件です。受賞の多い国は'+D.win_countries.filter(function(c){return c[0]!=='不明';}).slice(0,5).map(function(c){return ja(CN,c[0])+' '+c[1]+'件';}).join('、')+'でした。日本の作品は'+(jp||'確認できません')+'が記録に残っています。';
 })();
 $('built').textContent = (S.meta.builtAt||'').slice(0,10);
+function phraseAll(){ document.querySelectorAll('.phr, h1, h2, header p, .lead, .note, .defs p').forEach(function(el){ if(el.dataset.phr) return; el.dataset.phr='1'; el.classList.add('phr'); phrase(el); }); }
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',phraseAll); else phraseAll();
 })();
 </script>
 <p class="note">コンテンツの改善のため、Google Analyticsで閲覧・操作状況を収集し、Data Visualization Japanの関連サイトを横断して集計します。<a href="https://data-visualization.jp/about/">アクセス解析について</a></p>
